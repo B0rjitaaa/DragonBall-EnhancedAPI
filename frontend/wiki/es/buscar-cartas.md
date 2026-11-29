@@ -8,7 +8,7 @@ El buscador, **«Search»** (`/`), es la página principal. Tiene todo el catál
 
 | Elemento | Qué hace |
 |---|---|
-| **★ DragonBall EnhancedAPI** | Vuelve al estado inicial. Borra el texto, los filtros y el árbol avanzado, pone «Advanced mode» en OFF, el orden en «Card Number (low)» y la página 1. También cierra la ficha abierta y sube al principio. |
+| **★ DragonBall EnhancedAPI** | Vuelve al estado inicial. Borra el texto, los filtros y el árbol avanzado, pone «Advanced mode» en OFF, el orden en «Newest» y la página 1. También cierra la ficha abierta y sube al principio. |
 | **☰** | Abre el panel de filtros. Solo aparece en pantallas estrechas (móvil o tableta, hasta 900 px). |
 | **Caja de búsqueda** | Búsqueda por texto libre (ver abajo). |
 | **Selector de orden** | Cambia el orden de los resultados. |
@@ -112,9 +112,9 @@ En pantallas estrechas el panel está escondido: ábrelo con **☰**. Se cierra:
 
 | Opción | Orden |
 |---|---|
-| **«Card Number (high)»** | Al revés: de los números más altos a los más bajos (XD3-10, XD3-09…) |
-| **«Card Number (low)»** (por defecto) | Serie → número de set → número de colección (BT1-001, BT1-002… BT2-001…) |
-| **«Oldest»** / **«Newest»** | Por el orden en que Bandai dio de alta cada carta |
+| **«Newest»** (por defecto) / **«Oldest»** | De las cartas más nuevas del catálogo a las más antiguas (o al revés); las impresiones propias van junto a su carta base |
+| **«Card Number (high)»** | De la colección más alta a la más baja dentro de cada serie, empezando por BT (BT32, BT31… hasta BT1, y luego el resto) |
+| **«Card Number (low)»** | Serie → número de set → número de colección (BT1-001, BT1-002… BT2-001…) |
 | **«Name A-Z»** | Alfabético |
 | **Energy ↑ / ↓** | Por coste |
 | **Power ↑ / ↓** | Por poder |

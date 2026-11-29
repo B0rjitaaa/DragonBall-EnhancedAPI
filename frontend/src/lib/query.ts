@@ -186,7 +186,7 @@ export function readUrlState(): InitialUrlState {
 /** Escribe el estado en la URL (sin recargar). `loc`: la ubicación filtrada, si la hay y ya se conoce. */
 export function writeUrlState(state: UrlState, loc?: { uid: string; kind: string } | null): void {
   const params = new URLSearchParams()
-  const defaultOrdering = loc ? 'position' : 'number'
+  const defaultOrdering = loc ? 'position' : 'newest'
   const defaultView = loc?.kind === 'deck' ? 'deck' : 'grid'
   if (state.q) params.set('q', state.q)
   if (state.ordering !== defaultOrdering) params.set('sort', state.ordering)

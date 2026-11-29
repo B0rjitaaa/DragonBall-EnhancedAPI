@@ -199,6 +199,9 @@ class ApiTests(TestCase):
         r = self.client.get("/api/cards/")
         self.assertEqual([c["card_number"] for c in r.json()["results"]],
                          ["BT1-030", "BT10-002", "BT20-023", "P-001"])
+        high = self.client.get("/api/cards/", {"ordering": "-number"})
+        self.assertEqual([c["card_number"] for c in high.json()["results"]],
+                         ["BT20-023", "BT10-002", "BT1-030", "P-001"])
 
     def test_search_post(self):
         r = self.client.post("/api/cards/search/", {

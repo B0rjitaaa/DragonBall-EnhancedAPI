@@ -8,7 +8,7 @@
 
 | Element | What it does |
 |---|---|
-| **★ DragonBall EnhancedAPI** | Goes back to the starting state. Clears the text, the filters and the advanced tree, sets **Advanced mode** to OFF, the order to **Card Number (low)** and the page to 1. It also closes any open card page and scrolls to the top. |
+| **★ DragonBall EnhancedAPI** | Goes back to the starting state. Clears the text, the filters and the advanced tree, sets **Advanced mode** to OFF, the order to **Newest** and the page to 1. It also closes any open card page and scrolls to the top. |
 | **☰** | Opens the filters panel. Only shown on narrow screens (phone or tablet, up to 900 px). |
 | **Search box** | Free-text search (see below). |
 | **Sort selector** | Changes the order of the results. |
@@ -112,9 +112,9 @@ On narrow screens the panel is hidden: open it with **☰**. It closes:
 
 | Option | Order |
 |---|---|
-| **Card Number (high)** | The other way round: from the highest numbers to the lowest (XD3-10, XD3-09…) |
-| **Card Number (low)** (default) | Series → set number → collector number (BT1-001, BT1-002… BT2-001…) |
-| **Oldest** / **Newest** | By the order in which Bandai added each card |
+| **Newest** (default) / **Oldest** | From the newest cards in the catalogue to the oldest (or the other way round); custom printings sit alongside their base card |
+| **Card Number (high)** | From the highest set and card number to the lowest within each series, starting with BT (BT32, BT31… down to BT1, then the rest) |
+| **Card Number (low)** | Series → set number → collector number (BT1-001, BT1-002… BT2-001…) |
 | **Name A-Z** | Alphabetical |
 | **Energy ↑ / ↓** | By cost |
 | **Power ↑ / ↓** | By power |

@@ -4,7 +4,9 @@ import re
 from collections import defaultdict
 
 from django.core.cache import cache
-from django.db.models import Count, F, Q, QuerySet, Sum
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, QuerySet, Subquery, Sum, Value, When
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 from django.utils import timezone
@@ -38,6 +40,7 @@ from .collection_csv import CsvImportError, apply_import, export_csv, parse_impo
 from .facets import cached_facets
 from .models import BanListEntry, Card, CardChange, KeywordSkill, SyncRun
 from .parsing import parse_search_terms
+from .printings import CUSTOM_ID_START
 from .query import FIELDS, QueryError, fields_schema, params_to_tree, tree_to_q
 from .serializers import (
     card_from_ref, card_ref,
@@ -57,16 +60,57 @@ ORDERINGS = {
     "name": ["name", *NATURAL],
     "energy": ["energy", *NATURAL],
     "power": ["power", *NATURAL],
-    "newest": ["-id"],
+    "newest": ["-_newest_id", "-collector_number", "id"],
 }
+
+
+def _with_newest_id(qs: QuerySet) -> QuerySet:
+    """Id de referencia para «Newest» / «Oldest».
+
+    Las cartas de Bandai TCG+ y las provisionales de una colección nueva (`official_site`, p. ej. BT32)
+    usan su propio `id`. Las impresiones propias (`id >= CUSTOM_ID_START`: Pre-Release, Event Pack…) van
+    junto a su carta base de Bandai (`custom_printing_of`) o, si esa carta tampoco está en TCG+ (promos
+    antiguas sueltas), junto a la carta anterior de su misma serie."""
+    base_id = Cast(KeyTextTransform("custom_printing_of", "raw"), output_field=IntegerField())
+    prev_bandai = Subquery(
+        Card.objects.annotate(_sn=Coalesce("set_number", Value(-1)))
+        .filter(
+            id__lt=CUSTOM_ID_START,
+            series=OuterRef("series"),
+            _sn=Coalesce(OuterRef("set_number"), Value(-1)),
+            collector_number__lte=OuterRef("collector_number"),
+        )
+        .order_by("-collector_number", "id")
+        .values("id")[:1],
+        output_field=IntegerField(),
+    )
+    return qs.annotate(
+        _newest_id=Case(
+            When(Q(id__lt=CUSTOM_ID_START) | Q(raw__has_key="official_site"), then=F("id")),
+            default=Coalesce(base_id, prev_bandai, F("id")),
+            output_field=IntegerField(),
+        )
+    )
 
 
 def apply_ordering(qs: QuerySet, ordering: str | None) -> QuerySet:
     ordering = (ordering or "number").strip()
     desc = ordering.startswith("-")
-    fields = ORDERINGS.get(ordering.lstrip("-"))
+    key = ordering.lstrip("-")
+    fields = ORDERINGS.get(key)
     if not fields:
         raise ValidationError({"ordering": f"Valid values: {', '.join(ORDERINGS)} (prefix - for descending)"})
+    if ordering == "-number":
+        # «Card Number (high)»: mantiene BT primero (las colecciones principales), de BT32→BT1, y luego el resto de series de mayor a menor.
+        return qs.order_by(
+            F("series").asc(nulls_last=True),
+            F("set_number").desc(nulls_last=True),
+            F("collector_number").desc(nulls_last=True),
+            F("card_number").desc(nulls_last=True),
+            F("id").desc(nulls_last=True),
+        )
+    if key == "newest":
+        qs = _with_newest_id(qs)
     exprs = []
     for name in fields:
         field_desc = name.startswith("-") != desc

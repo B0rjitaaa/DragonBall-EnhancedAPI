@@ -22,10 +22,10 @@ const PAGE_SIZE = 48
 // Escáner de cartas (DragonBall-CameraCardChecker), en el mismo servidor.
 
 const ORDERINGS: [string, string][] = [
+  ['newest', 'Newest'],
+  ['-newest', 'Oldest'],
   ['-number', 'Card Number (high)'],
   ['number', 'Card Number (low)'],
-  ['-newest', 'Oldest'],
-  ['newest', 'Newest'],
   ['name', 'Name A-Z'],
   ['energy', 'Energy ↑'],
   ['-energy', 'Energy ↓'],
@@ -70,7 +70,7 @@ export default function App({ scope = 'all' }: { scope?: Scope }) {
   const [facets, setFacets] = useState<FacetState>(initial.facets ?? {})
   const [advanced, setAdvanced] = useState<Group>(initial.advanced ?? newGroup())
   const [advancedOn, setAdvancedOn] = useState(initial.advancedOn ?? false)
-  const [ordering, setOrdering] = useState(initial.ordering ?? 'number')
+  const [ordering, setOrdering] = useState(initial.ordering ?? 'newest')
   const [page, setPage] = useState(initial.page ?? 1)
 
   const [data, setData] = useState<SearchResponse | null>(null)
@@ -116,7 +116,7 @@ export default function App({ scope = 'all' }: { scope?: Scope }) {
   }, [locations, location])
   // «Mi orden» solo existe dentro de una ubicación.
   useEffect(() => {
-    if (location == null && !pendingUid && ordering === 'position') setOrdering('number')
+    if (location == null && !pendingUid && ordering === 'position') setOrdering('newest')
   }, [location, ordering, pendingUid])
   // Dentro de un mazo, la vista «Mazo» (líder, estadísticas y reglas); fuera de un mazo no existe.
   const currentLocation = locations.find((l) => l.id === location)
@@ -276,7 +276,7 @@ export default function App({ scope = 'all' }: { scope?: Scope }) {
   const goHome = () => {
     clearAll()
     setAdvancedOn(false)
-    setOrdering('number')
+    setOrdering('newest')
     setLocation(null)
     setShowFakes(false)
     setOpenId(null)
@@ -586,7 +586,7 @@ export default function App({ scope = 'all' }: { scope?: Scope }) {
                   onChange={(e) => {
                     const next = e.target.value ? Number(e.target.value) : null
                     setLocation(next)
-                    if (next != null && ordering === 'number') setOrdering('position')
+                    if (next != null && ordering === 'newest') setOrdering('position')
                     setPage(1)
                   }}
                   aria-label="Location"

@@ -48,3 +48,39 @@ class PrintingTests(TestCase):
         self.assertTrue(Card.objects.filter(id=CUSTOM_ID_START + 266669).exists())
         with self.assertRaises(ValueError):
             add_printing(self.base, IMAGE, "EP09", card_id=1234)
+
+    def test_newest_ordering_keeps_custom_printings_with_base_and_provisional_sets_first(self):
+        from collection.models import CollectionEntry, Location
+
+        custom = add_printing(self.base, IMAGE, "Pre-Release Stamped · Universal Onslaught [DBS-B09]")
+        upsert_cards([
+            {"id": 36293, "card_number": "P-405", "card_name": "Promo 405", "card_set": "Promotion Cards"},
+            {"id": CUSTOM_ID_START + 406, "card_number": "P-406", "card_name": "Launch",
+             "card_set": "Promotion Cards", "custom_printing_of": None},
+            {"id": 120000, "card_number": "BT31-001", "card_name": "Son Goku", "card_set": "BT31 [DBS-B31]"},
+            {"id": CUSTOM_ID_START + 900, "card_number": "BT32-001", "card_name": "Vegeta",
+             "card_set": "BT32 [DBS-B32]", "official_site": {"number": "BT32-001"}},
+        ])
+        client = APIClient()
+        newest = [c["id"] for c in client.post("/api/cards/search/", {"ordering": "newest"}, format="json").data["results"]]
+        self.assertEqual(
+            newest,
+            [CUSTOM_ID_START + 900, 120000, CUSTOM_ID_START + 406, 36293, 5594, custom.id],
+        )
+        oldest = [c["id"] for c in client.post("/api/cards/search/", {"ordering": "-newest"}, format="json").data["results"]]
+        self.assertEqual(
+            oldest,
+            [custom.id, 5594, 36293, CUSTOM_ID_START + 406, 120000, CUSTOM_ID_START + 900],
+        )
+
+        # También en Mi colección (scope="collection").
+        loc = Location.default()
+        for cid in (5594, custom.id, 120000, CUSTOM_ID_START + 900):
+            CollectionEntry.objects.create(card_id=cid, location=loc, quantity=1)
+        owned = [
+            c["id"]
+            for c in client.post(
+                "/api/cards/search/", {"scope": "collection", "ordering": "newest"}, format="json"
+            ).data["results"]
+        ]
+        self.assertEqual(owned, [CUSTOM_ID_START + 900, 120000, 5594, custom.id])
