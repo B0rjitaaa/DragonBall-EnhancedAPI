@@ -57,17 +57,20 @@ class CatalogTests(TestCase):
                                "keyword_rules": ["Once per Turn"]})
 
     def test_new_skills_not_on_the_official_page(self):
-        # Endure y Release (BT32) aún no están en la web oficial: se añaden con el texto de las cartas
+        # Endure, Release y Charge (BT32) aún no están en la web oficial: se añaden con el texto de las cartas
         self.assertEqual(self.catalog.classify("Endure 2")["name"], "Endure X")
+        self.assertEqual(self.catalog.classify("Endure")["name"], "Endure X")
         self.assertEqual(self.catalog.classify("Release 4")["name"], "Release X")
-        out = self.catalog.assign(["Auto", "Release 4", "Endure 3"])
+        self.assertEqual(self.catalog.classify("Charge 1")["name"], "Charge X")
+        out = self.catalog.assign(["Auto", "Release 4", "Charge 1", "Endure 3"])
         self.assertEqual(out["keyword_skills"], ["Endure X"])
-        self.assertEqual(out["keyword_rules"], ["Release X"])
+        self.assertEqual(out["keyword_rules"], ["Release X", "Charge X"])
         # Si la web oficial las publica, manda la suya (no se duplican)
         official = [{"name": "Endure X", "category": "skill", "description": "Official.", "order": 1}]
         names = [e["name"] for e in with_extras(official)]
         self.assertEqual(names.count("Endure X"), 1)
         self.assertIn("Release X", names)
+        self.assertIn("Charge X", names)
 
     def test_counters_go_to_timing(self):
         # La web los pone en Keyword Skills; aquí se filtran en Activate Timing
@@ -107,6 +110,17 @@ class SkillApiTests(TestCase):
             "field": "keyword_rule", "operator": "has", "value": "Once per Turn"}}, format="json")
         self.assertEqual([c["id"] for c in r.json()["results"]], [1])
         data = client.get("/api/keyword-skills/").json()
-        self.assertEqual(len(data["skills"]), 63)  # 61 oficiales + Endure X y Release X
+        self.assertEqual(len(data["skills"]), 64)  # 61 oficiales + Endure X, Release X y Charge X
         self.assertEqual(data["aliases"]["Once Per Turn"], "Once per Turn")
+        self.assertEqual(data["aliases"]["Endure"], "Endure X")
+        self.assertEqual(data["aliases"]["Charge"], "Charge X")
         self.assertIn("Ultimate", data["deck_rules"])
+
+        # Aunque la tabla KeywordSkill no tenga aún las de EXTRA_ENTRIES, el endpoint las sirve igual.
+        from cards.models import KeywordSkill
+
+        KeywordSkill.objects.filter(name__in=["Endure X", "Release X", "Charge X"]).delete()
+        cache.clear()
+        fresh = client.get("/api/keyword-skills/").json()
+        names = {s["name"] for s in fresh["skills"]}
+        self.assertTrue({"Endure X", "Release X", "Charge X"} <= names)

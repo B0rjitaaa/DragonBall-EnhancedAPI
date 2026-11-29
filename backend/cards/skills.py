@@ -50,6 +50,8 @@ EXTRA_ENTRIES = [
                     "only once."},
     {"name": "Release X", "category": "keyword",
      "description": "Remove the specified number of energy markers."},
+    {"name": "Charge X", "category": "keyword",
+     "description": "Place the specified number of energy markers in your Marker Area."},
 ]
 
 

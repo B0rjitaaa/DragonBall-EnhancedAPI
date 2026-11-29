@@ -312,6 +312,8 @@ class KeywordSkillsView(APIView):
         key = f"keyword-skills:v{cache.get(FACETS_VERSION_KEY) or 0}"
         data = cache.get(key)
         if data is None:
+            from .parsing import normalize_keyword
+
             catalog = Catalog.from_db()
             rows = KeywordSkill.objects.all()
             variants: dict[str, list[dict]] = {}
@@ -323,11 +325,16 @@ class KeywordSkillsView(APIView):
                 aliases[item["value"]] = name
             for item in _array_counts(qs, "keyword_mentions"):
                 aliases.setdefault(item["value"], catalog.official_name(item["value"]))
+            for base, entry in catalog.prefixes:
+                aliases.setdefault(normalize_keyword(base), entry["name"])
             first = rows.first()
             data = {
                 "updated": first.list_updated if first else "",
                 "source": first.source if first else "",
-                "skills": KeywordSkillSerializer(rows, many=True).data,
+                "skills": [
+                    {"name": e["name"], "category": e["category"], "description": e["description"], "order": e["order"]}
+                    for e in catalog.entries
+                ],
                 "variants": {k: sorted(v, key=lambda x: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", x["value"])]) for k, v in variants.items() if len(v) > 1},
                 "aliases": aliases,
                 "deck_rules": DECK_RULES,

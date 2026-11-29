@@ -85,7 +85,7 @@ If a section has more than 10 values:
 In **Activate Timing**, **Keyword Skills** and **Keywords**:
 - Hovering over a value shows its **official explanation**, the one from Bandai's rules page.
 - If a skill is newer than that page, the tooltip says “Not listed on the official keyword skills page (it's newer than its last update).”
-- **Endure X** and **Release X** (new in BT32) aren't on that page yet: their explanation is the reminder text printed on the cards.
+- **Endure X**, **Release X** and **Charge X** (new in BT32) aren't on that page yet: their explanation is the reminder text printed on the cards.
 - The four **Counter** skills (Counter : Play, Attack, Counter and Battle Card Attack) are in **Activate Timing**, even though the official page lists them under Keyword Skills.
 - The **ⓘ** icon opens the official keyword skills page.
 - Skills with a number (**Over Realm X**, **Burst X**, **Limit X**…) have a small button to **Pick specific values** (Over Realm 3, 4, 5…). Those values always combine with OR.
