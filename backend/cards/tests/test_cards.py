@@ -196,12 +196,13 @@ class ApiTests(TestCase):
         self.assertEqual({c["id"] for c in r.json()["results"]}, {11, 12})
 
     def test_natural_ordering(self):
+        upsert_cards([make_card(13, "SD1-001", "Starter Goku", Type="LEADER", Color="Red")])
         r = self.client.get("/api/cards/")
         self.assertEqual([c["card_number"] for c in r.json()["results"]],
-                         ["BT1-030", "BT10-002", "BT20-023", "P-001"])
+                         ["BT1-030", "BT10-002", "BT20-023", "SD1-001", "P-001"])
         high = self.client.get("/api/cards/", {"ordering": "-number"})
         self.assertEqual([c["card_number"] for c in high.json()["results"]],
-                         ["BT20-023", "BT10-002", "BT1-030", "P-001"])
+                         ["BT20-023", "BT10-002", "BT1-030", "SD1-001", "P-001"])
 
     def test_search_post(self):
         r = self.client.post("/api/cards/search/", {

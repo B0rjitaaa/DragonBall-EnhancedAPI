@@ -113,8 +113,8 @@ En pantallas estrechas el panel está escondido: ábrelo con **☰**. Se cierra:
 | Opción | Orden |
 |---|---|
 | **«Newest»** (por defecto) / **«Oldest»** | De las cartas más nuevas del catálogo a las más antiguas (o al revés); las impresiones propias van junto a su carta base |
-| **«Card Number (high)»** | De la colección más alta a la más baja dentro de cada serie, empezando por BT (BT32, BT31… hasta BT1, y luego el resto) |
-| **«Card Number (low)»** | Serie → número de set → número de colección (BT1-001, BT1-002… BT2-001…) |
+| **«Card Number (high)»** | De mayor a menor dentro de cada serie: primero BT (BT32 → BT1), luego el resto de colecciones (DB, EB, EX, SD, TB, XD) y al final las Promos (P) |
+| **«Card Number (low)»** | De menor a mayor: primero BT (BT1 → BT32), luego el resto de colecciones (DB, EB, EX, SD, TB, XD) y al final las Promos (P) |
 | **«Name A-Z»** | Alfabético |
 | **Energy ↑ / ↓** | Por coste |
 | **Power ↑ / ↓** | Por poder |

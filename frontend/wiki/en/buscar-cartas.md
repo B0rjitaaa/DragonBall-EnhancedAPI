@@ -113,8 +113,8 @@ On narrow screens the panel is hidden: open it with **☰**. It closes:
 | Option | Order |
 |---|---|
 | **Newest** (default) / **Oldest** | From the newest cards in the catalogue to the oldest (or the other way round); custom printings sit alongside their base card |
-| **Card Number (high)** | From the highest set and card number to the lowest within each series, starting with BT (BT32, BT31… down to BT1, then the rest) |
-| **Card Number (low)** | Series → set number → collector number (BT1-001, BT1-002… BT2-001…) |
+| **Card Number (high)** | Highest to lowest within each series: BT first (BT32 → BT1), then the other sets (DB, EB, EX, SD, TB, XD), and Promos (P) last |
+| **Card Number (low)** | Lowest to highest: BT first (BT1 → BT32), then the other sets (DB, EB, EX, SD, TB, XD), and Promos (P) last |
 | **Name A-Z** | Alphabetical |
 | **Energy ↑ / ↓** | By cost |
 | **Power ↑ / ↓** | By power |

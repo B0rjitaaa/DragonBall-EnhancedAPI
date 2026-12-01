@@ -55,6 +55,13 @@ from .tasks import sync_cards
 logger = logging.getLogger(__name__)
 
 NATURAL = ["series", "set_number", "collector_number", "card_number", "id"]
+# Orden de series en «Card Number»: primero BT (colecciones principales), luego el resto (DB, EB, EX, SD, TB, XD) y al final Promos (P).
+SERIES_RANK = Case(
+    When(series="BT", then=Value(0)),
+    When(series="P", then=Value(2)),
+    default=Value(1),
+    output_field=IntegerField(),
+)
 ORDERINGS = {
     "number": NATURAL,
     "name": ["name", *NATURAL],
@@ -100,14 +107,16 @@ def apply_ordering(qs: QuerySet, ordering: str | None) -> QuerySet:
     fields = ORDERINGS.get(key)
     if not fields:
         raise ValidationError({"ordering": f"Valid values: {', '.join(ORDERINGS)} (prefix - for descending)"})
-    if ordering == "-number":
-        # «Card Number (high)»: mantiene BT primero (las colecciones principales), de BT32→BT1, y luego el resto de series de mayor a menor.
+    if key == "number":
+        # Primero BT (colecciones principales), luego el resto (DB, EB, EX, SD, TB, XD) y al final Promos (P).
+        order_fn = (lambda expr: expr.desc(nulls_last=True)) if desc else (lambda expr: expr.asc(nulls_last=True))
         return qs.order_by(
+            SERIES_RANK.asc(),
             F("series").asc(nulls_last=True),
-            F("set_number").desc(nulls_last=True),
-            F("collector_number").desc(nulls_last=True),
-            F("card_number").desc(nulls_last=True),
-            F("id").desc(nulls_last=True),
+            order_fn(F("set_number")),
+            order_fn(F("collector_number")),
+            order_fn(F("card_number")),
+            order_fn(F("id")),
         )
     if key == "newest":
         qs = _with_newest_id(qs)
