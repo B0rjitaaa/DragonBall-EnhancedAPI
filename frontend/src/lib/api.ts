@@ -2,6 +2,7 @@ import type {
   HealthCheck, SyncRunRow, ErrorEntry, DeckStatsData, PlannedDeck, PlannedDeckDetail, CardSummary, PrintingReviewPage, ReviewMark, HistoryDetail, HistoryFilter, HistoryPage, UndoCheck, RestorePointRow, HistoryActivity,
   BinderData, BinderSpot, BinderView, WantsData, CardDetail, ChangesResponse, DeckImportPreview, DeckImportResult, SavedPickList, HistoryCard, CsvImportPreview, DeckDetail, DeckListCard, DeckVersion, RestorePlan, RestoreResult, DeckVersionDetail, FacetsResponse, FieldDef,
   KeywordSkillsResponse, Location, LocationKind, Match, MatchInput, OwnedSummary, RadarResponse, RestorePreview, SearchResponse,
+  InsightsResponse, InsightsSource, InsightLeaderDetail, InsightsSyncRun,
 } from './types'
 
 import { csrfToken, reportApiFailure } from './errorReporter'
@@ -261,4 +262,19 @@ export const api = {
   /** Copias de esa carta del mazo que van al side deck. */
   setSide: (deck: number, cardId: number, quantity: number) =>
     request<{ bandai_id: number; side: number }>(`/my-collection/decks/${deck}/side/`, post({ bandai_id: cardId, quantity })),
+  /** Time Chamber meta insights (Ranked Ladder & Tournaments). */
+  insights: (source: InsightsSource = 'ranked', season = '') => {
+    const p = new URLSearchParams({ source })
+    if (season) p.set('season', season)
+    return request<InsightsResponse>(`/insights/?${p.toString()}`)
+  },
+  insightLeader: (cardNumber: string, source: InsightsSource = 'ranked', season = '') => {
+    const p = new URLSearchParams({ source })
+    if (season) p.set('season', season)
+    return request<InsightLeaderDetail>(`/insights/leader/${encodeURIComponent(cardNumber)}/?${p.toString()}`)
+  },
+  insightsSyncRuns: () => request<{ syncing: boolean; runs: InsightsSyncRun[] }>('/insights/sync/'),
+  startInsightsSync: () => request<{ task_id: string; queued: boolean }>('/insights/sync/', { method: 'POST' }),
+  savePlannedDeckFromLines: (name: string, lines: [string, string, number][], notes = '') =>
+    request<PlannedDeck>('/my-collection/planned-decks/', post({ name, source: 'time-chamber', lines, notes })),
 }

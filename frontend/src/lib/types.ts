@@ -861,3 +861,193 @@ export interface StatsOpponent {
   wins: number
   win_rate: number | null
 }
+
+// --- Time Chamber Insights ---------------------------------------------------------------------
+
+export type InsightsSource = 'ranked' | 'events'
+export type InsightTier = 'S' | 'A' | 'B' | 'C' | 'D'
+
+export interface InsightMyDeck {
+  id: number
+  uid: string
+  name: string
+  leader_number: string
+  leader_name: string
+  leader_thumb: string
+  wins: number
+  losses: number
+  draws: number
+  matches: number
+  win_rate: number | null
+}
+
+export interface InsightBandRow {
+  band?: string
+  label?: string
+  name?: string
+  winRate?: number | null
+  games?: number
+  matches?: number
+}
+
+export interface InsightLengthRow {
+  bucket?: string
+  label?: string
+  name?: string
+  range?: string
+  winRate?: number | null
+  games?: number
+  matches?: number
+}
+
+export interface InsightLeader {
+  card_number: string
+  bandai_id: number | null
+  name: string
+  back_name: string
+  card_type: string
+  colors: string[]
+  rarity_code: string
+  thumb_url: string
+  image_url: string
+  owned: number
+  want_qty: number
+  tier: InsightTier
+  matches: number
+  players: number
+  wins: number
+  losses: number
+  draws: number
+  win_rate: number | null
+  share: number
+  vs_field: number | null
+  field_covered: number
+  avg_rating: number | null
+  first_games: number
+  first_win_rate: number | null
+  second_win_rate: number | null
+  avg_turns: number | null
+  avg_minutes: number | null
+  sample_level: string
+  by_band: InsightBandRow[]
+  by_length: InsightLengthRow[]
+  my_deck: InsightMyDeck | null
+  // Tournament-specific optional fields
+  deck_count?: number
+  top_count?: number
+  top4_count?: number
+  top8_count?: number
+  top16_count?: number
+  win_count?: number
+  top_share?: number | null
+  conversion_rate?: number | null
+  event_count?: number
+  rank?: number
+}
+
+export interface InsightStaple {
+  card_number: string
+  bandai_id: number | null
+  name: string
+  card_type: string
+  colors: string[]
+  rarity_code: string
+  thumb_url: string
+  image_url: string
+  owned: number
+  want_qty: number
+  price: CardPrice | null
+  decks: number
+  usage: number
+  avg_copies: number
+  leaders_count: number
+  top_leader: string
+  top_leader_name: string
+  win_rate: number | null
+  impact: number | null
+}
+
+export type InsightMatchupRow = [string, string, number, number, number, number]
+
+export interface InsightsDataset {
+  match_count?: number
+  game_count?: number
+  player_count?: number
+  event_count?: number
+  linked_deck_count?: number
+  date_from?: string | null
+  date_to?: string | null
+  avg_turns?: number | null
+  avg_minutes?: number | null
+  leader_count?: number
+}
+
+export interface InsightsResponse {
+  empty: boolean
+  source: InsightsSource
+  season: string
+  current_season: string
+  seasons: { value: string; label: string }[]
+  fetched_at: string | null
+  syncing: boolean
+  dataset: InsightsDataset | null
+  leaders: InsightLeader[]
+  matchups: InsightMatchupRow[]
+  cards: InsightStaple[]
+  my_decks: InsightMyDeck[]
+}
+
+export interface InsightDeckCard {
+  card_number: string
+  bandai_id: number | null
+  name: string
+  card_type: string
+  colors: string[]
+  rarity_code: string
+  thumb_url: string
+  image_url: string
+  owned: number
+  want_qty: number
+  price: CardPrice | null
+  decks: number
+  usage: number
+  avg_copies: number
+  win_rate: number | null
+  wr_delta: number | null
+}
+
+export interface InsightLeaderMatchup {
+  opponent: string
+  opponent_name: string
+  opponent_colors: string[]
+  opponent_thumb: string
+  matches: number
+  wins: number
+  losses: number
+  draws: number
+  win_rate: number | null
+}
+
+export interface InsightLeaderDetail {
+  leader: InsightLeader
+  matchups: InsightLeaderMatchup[]
+  deck_cards: {
+    main: InsightDeckCard[]
+    z: InsightDeckCard[]
+    sided_in: InsightDeckCard[]
+    sided_out: InsightDeckCard[]
+  }
+  source: InsightsSource
+  season: string
+  fetched_at: string | null
+}
+
+export interface InsightsSyncRun {
+  id: number
+  started_at: string
+  finished_at: string | null
+  status: 'running' | 'success' | 'partial' | 'failed'
+  ranked_leaders: number
+  event_archetypes: number
+  error: string
+}

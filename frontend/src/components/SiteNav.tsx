@@ -8,7 +8,7 @@ import type { Page } from '../lib/routes'
 export type { Page }
 
 // Las de «More» en el móvil.
-const MORE: Page[] = ['wants', 'prices', 'news', 'wiki', 'tools']
+const MORE: Page[] = ['wants', 'prices', 'insights', 'news', 'wiki', 'tools']
 
 export default function SiteNav({ active }: { active: Page }) {
   // Novedades desde tu última visita a esa página (aviso discreto junto al enlace).
@@ -56,6 +56,7 @@ export default function SiteNav({ active }: { active: Page }) {
         {link('locations', '/locations', 'Locations', '📦')}
         {link('wants', '/wants', 'Wants', '♥', 'nav-more-item')}
         {link('prices', '/prices', 'Prices', '💶', 'nav-more-item')}
+        {link('insights', '/insights', 'Insights', '📊', 'nav-more-item')}
         {link('news', '/news', 'News', '🆕', 'nav-more-item')}
         {link('wiki', '/wiki', 'Wiki', '📖', 'nav-more-item')}
         {link('tools', '/tools', 'Tools', '🛠️', 'nav-more-item')}
@@ -80,6 +81,7 @@ export default function SiteNav({ active }: { active: Page }) {
           <div className="nav-more-sheet" role="menu">
             {link('wants', '/wants', 'Wants', '♥')}
             {link('prices', '/prices', 'Prices', '💶')}
+            {link('insights', '/insights', 'Insights', '📊')}
             {link('news', '/news', 'News', '🆕')}
             {link('wiki', '/wiki', 'Wiki', '📖')}
             {link('tools', '/tools', 'Tools', '🛠️')}

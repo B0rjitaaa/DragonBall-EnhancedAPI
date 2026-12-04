@@ -6,6 +6,7 @@ import LocationsPage from './LocationsPage.tsx'
 import BinderPage from './BinderPage.tsx'
 import NewsPage from './NewsPage.tsx'
 import PricesPage from './PricesPage.tsx'
+import InsightsPage from './InsightsPage.tsx'
 import WantsPage from './WantsPage.tsx'
 import ToolsPage from './ToolsPage.tsx'
 import HistoryPage from './HistoryPage.tsx'
@@ -39,6 +40,8 @@ createRoot(document.getElementById('root')!).render(
       <NewsPage />
     ) : page === 'prices' ? (
       <PricesPage />
+    ) : page === 'insights' ? (
+      <InsightsPage />
     ) : page === 'wants' ? (
       <WantsPage />
     ) : page === 'tools' ? (

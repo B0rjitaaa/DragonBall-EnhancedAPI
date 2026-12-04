@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "backups",
     "prices",
     "history",
+    "insights",
 ]
 
 MIDDLEWARE = [
@@ -158,6 +159,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "cards.tasks.sync_cards",
         "schedule": crontab(hour=4, minute=0),
         "kwargs": {"full": False},
+    },
+    "sync-insights-hourly": {
+        "task": "insights.tasks.sync_insights",
+        "schedule": crontab(minute=15),
     },
     "sync-banlist-daily": {
         "task": "cards.tasks.sync_banlist",

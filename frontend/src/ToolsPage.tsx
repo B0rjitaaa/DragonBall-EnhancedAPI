@@ -5,7 +5,7 @@ import CsvImport from './components/CsvImport'
 import HistoryList from './components/HistoryList'
 import RestoreBackup from './components/RestoreBackup'
 import { api, COLLECTION_BACKUP_URL, COLLECTION_CSV_URL } from './lib/api'
-import type { ErrorEntry, HealthCheck, SyncRunRow } from './lib/types'
+import type { ErrorEntry, HealthCheck, InsightsSyncRun, SyncRunRow } from './lib/types'
 
 const ago = (iso: string | null) => {
   if (!iso) return '—'
@@ -83,6 +83,7 @@ export default function ToolsPage() {
 
       <SystemStatus />
       <SyncHistory />
+      <InsightsSyncHistory />
       <RecentErrors />
     </main>
   )
@@ -247,6 +248,101 @@ function SyncHistory() {
                   <td className="num">{r.created}</td>
                   <td className="num">{r.updated}</td>
                   <td className="num">{r.failed || ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function InsightsSyncHistory() {
+  const [runs, setRuns] = useState<InsightsSyncRun[] | null>(null)
+  const [syncing, setSyncing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  const load = () =>
+    api
+      .insightsSyncRuns()
+      .then((r) => {
+        setRuns(r.runs)
+        setSyncing(r.syncing)
+        setError('')
+      })
+      .catch((e: Error) => setError(e.message))
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  useEffect(() => {
+    if (!syncing) return
+    const t = window.setInterval(load, 3000)
+    return () => window.clearInterval(t)
+  }, [syncing])
+
+  const start = () => {
+    setBusy(true)
+    setNotice('')
+    api
+      .startInsightsSync()
+      .then(() => {
+        setSyncing(true)
+        setNotice('Sync started.')
+        void load()
+      })
+      .catch((e: Error) => setNotice(e.message))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <section className="tools-card">
+      <div className="tools-card-head">
+        <h2>Time Chamber insights sync</h2>
+        <a className="link small" href="/insights">
+          Open Insights →
+        </a>
+      </div>
+      <p className="muted small">Runs automatically every hour (at :15). You can also sync manually:</p>
+      <div className="tools-sync-actions">
+        <div>
+          <button className="btn primary" disabled={busy || syncing} onClick={start}>
+            ↻ Sync Time Chamber now
+          </button>
+          <p className="muted small">Refreshes Ranked Ladder and Tournament snapshots. A few seconds.</p>
+        </div>
+      </div>
+      {syncing && <p className="tools-running">⏳ Syncing from Time Chamber…</p>}
+      {notice && !syncing && <p className="small">{notice}</p>}
+      <p className="muted small">The last 10 runs:</p>
+      {error && <p className="error">{error}</p>}
+      {runs && runs.length === 0 && <p className="muted">No syncs yet.</p>}
+      {runs && runs.length > 0 && (
+        <div className="tools-table-wrap">
+          <table className="tools-table">
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Result</th>
+                <th>Took</th>
+                <th className="num">Ranked leaders</th>
+                <th className="num">Event archetypes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((r) => (
+                <tr key={r.id} title={r.error || undefined}>
+                  <td>{when(r.started_at)}</td>
+                  <td>
+                    <span className={`tools-status ${r.status}`}>{SYNC_STATUS[r.status] ?? r.status}</span>
+                  </td>
+                  <td>{duration(r.started_at, r.finished_at)}</td>
+                  <td className="num">{r.ranked_leaders}</td>
+                  <td className="num">{r.event_archetypes}</td>
                 </tr>
               ))}
             </tbody>

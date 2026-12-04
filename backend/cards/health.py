@@ -107,6 +107,20 @@ def _backup():
     return True, detail
 
 
+def _insights():
+    from insights.models import InsightsSnapshot
+
+    latest = InsightsSnapshot.objects.order_by("-fetched_at").first()
+    if latest is None:
+        return None, "not synced yet"
+    age = timezone.now() - latest.fetched_at
+    mins = int(age.total_seconds() // 60)
+    label = f"{mins}m ago" if mins < 120 else f"{mins // 60}h ago"
+    if age > SYNC_MAX_AGE:
+        return False, f"stale (last updated {label})"
+    return True, f"updated {label}"
+
+
 def _camera():
     if not settings.CAMERA_URL:
         return None, "not configured"
@@ -130,6 +144,7 @@ CHECKS = [
     ("errata", "Official errata", "warning", lambda: _official(CardErrata, WEEKLY_MAX_AGE)),
     ("rulings", "Official Card Q&A", "warning", lambda: _official(CardRuling, WEEKLY_MAX_AGE)),
     ("prices", "Cardmarket prices", "warning", lambda: _official(_prices_model(), SYNC_MAX_AGE)),
+    ("insights", "Time Chamber insights", "warning", _insights),
     ("backup", "Backup", "warning", _backup),
     ("camera", "Fixed station camera", "optional", _camera),
 ]
