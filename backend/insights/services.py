@@ -133,6 +133,9 @@ def sync_all() -> dict:
                 defaults={"fetched_at": now, "payload": ranked},
             )
         run.ranked_leaders = len(ranked.get("leaders") or [])
+    except client.TimeChamberError as exc:
+        logger.warning("Time Chamber ranked insights unreachable: %s", exc)
+        errors.append(f"ranked: {exc}")
     except Exception as exc:  # noqa: BLE001
         logger.exception("Failed to sync Time Chamber ranked insights")
         errors.append(f"ranked: {exc}")
@@ -150,6 +153,9 @@ def sync_all() -> dict:
             defaults={"fetched_at": now, "payload": events},
         )
         run.event_archetypes = len(events.get("archetypes") or [])
+    except client.TimeChamberError as exc:
+        logger.warning("Time Chamber event insights unreachable: %s", exc)
+        errors.append(f"events: {exc}")
     except Exception as exc:  # noqa: BLE001
         logger.exception("Failed to sync Time Chamber event insights")
         errors.append(f"events: {exc}")
@@ -201,6 +207,9 @@ def get_or_fetch_snapshot(source: str, season: str = "") -> InsightsSnapshot | N
             defaults={"fetched_at": timezone.now(), "payload": payload},
         )
         return snap
+    except client.TimeChamberError as exc:
+        logger.warning("On-demand fetch unreachable for %s season=%s: %s", source, season, exc)
+        return snap
     except Exception:  # noqa: BLE001
         logger.exception("On-demand fetch failed for %s season=%s", source, season)
         return snap
@@ -222,6 +231,9 @@ def get_or_fetch_leader_cards(leader_number: str, season: str = "") -> dict:
             defaults={"fetched_at": timezone.now(), "payload": cards},
         )
         return cards
+    except client.TimeChamberError as exc:
+        logger.warning("Leader detail unreachable for %s: %s", leader_u, exc)
+        return cached.payload if cached else {}
     except Exception:  # noqa: BLE001
         logger.exception("Failed to fetch leader detail for %s", leader_u)
         return cached.payload if cached else {}

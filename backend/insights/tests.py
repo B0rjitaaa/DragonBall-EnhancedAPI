@@ -246,3 +246,15 @@ class InsightsTests(TestCase):
         g = self.client.get("/api/insights/sync/")
         self.assertEqual(g.status_code, 200)
         self.assertIn("runs", g.json())
+
+    @patch("insights.services.client.fetch_event_insights", side_effect=Exception("boom"))
+    @patch("insights.services.client.fetch_ranked_insights")
+    def test_transient_network_error_logs_warning_only(self, m_ranked, _m_events):
+        from .client import TimeChamberError
+
+        m_ranked.side_effect = TimeChamberError("Network is unreachable")
+        _m_events.side_effect = TimeChamberError("Network is unreachable")
+        with self.assertLogs("insights.services", level="WARNING") as cm:
+            res = sync_all()
+        self.assertEqual(res["status"], InsightsSyncRun.Status.FAILED)
+        self.assertTrue(all(r.levelname == "WARNING" for r in cm.records))
