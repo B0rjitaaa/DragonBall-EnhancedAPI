@@ -29,6 +29,27 @@ MISSING_COLON_RE = re.compile(r"^(Activate|Counter) (?=[A-Z])")
 LOWER_WORD_RE = re.compile(r"(?<![A-Za-z])([a-z])([a-z]*)")
 CARD_NUMBER_RE = re.compile(r"^([A-Z]+)(\d+)?-(\d+)")
 RARITY_RE = re.compile(r"^(.*?)\s*\[([^\]]+)\]\s*$")
+# Sufijo de rareza explícita al final del nombre de archivo de la imagen (Bandai o custom):
+# p. ej. DBSCG_BT28-013_battle_SPR_dummy.png, BT18-148_GDR.webp, DBSCG_BT32-156_battle_AGDR_dummy.png.
+# No incluye _R ni _C para no confundir reimpresiones (_SCR_R_dummy) ni promos/Collector foils.
+IMAGE_RARITY_RE = re.compile(
+    r"_(SPR_S|SPR|AGDR|GDR|SCR|SLR|SR|UC|EX|PR)(?:_dummy|_sample)?\.(?:png|jpg|jpeg|webp)$",
+    re.I,
+)
+RARITY_NAMES = {
+    "C": "Common",
+    "UC": "Uncommon",
+    "R": "Rare",
+    "SR": "Super Rare",
+    "SPR": "Special Rare",
+    "SPR_S": "Special Rare Signature",
+    "SCR": "Secret Rare",
+    "GDR": "God Rare",
+    "SLR": "Special Leader Rare",
+    "EX": "Expansion Rare",
+    "PR": "Promotion",
+    "ST": "Starter Rare",
+}
 COLOR_COST_RE = re.compile(r"\(([^)]+)\)")
 INT_RE = re.compile(r"-?\d+")
 BR_RE = re.compile(r"<br\s*/?>", re.I)
@@ -228,12 +249,65 @@ def parse_rarity(value: str | None) -> tuple[str, str]:
     return value, value
 
 
+def resolve_rarity(rarity: str, rarity_code: str, image_url: str, card_number: str = "") -> tuple[str, str]:
+    """Corrige rarezas intercambiadas o vacías usando el sufijo oficial de la imagen.
+
+    Bandai TCG+ intercambia a veces la rareza de pares UC↔SPR (BT28/BT29/BT31), SR↔SPR (BT17/BT28),
+    SCR↔GDR (BT32), deja en blanco las EX25/P-425..427 o marca algunos líderes SLR como UC/ST.
+    También corrige impresiones custom clonadas de su carta base cuya imagen lleva _SPR o _GDR.
+    """
+    code = (rarity_code or "").strip().upper()
+    fname = (image_url or "").rsplit("/", 1)[-1]
+    match = IMAGE_RARITY_RE.search(fname)
+    tok = match.group(1).upper() if match else ""
+    if tok == "AGDR":
+        tok = "GDR"
+
+    def _as(new_code: str) -> tuple[str, str]:
+        return RARITY_NAMES[new_code], new_code
+
+    # 1. Rareza vacía (p. ej. EX25, P-425..427)
+    if not code:
+        if tok in RARITY_NAMES:
+            return _as(tok)
+        num = (card_number or "").strip().upper()
+        if num.startswith("P-"):
+            return _as("PR")
+        if num.startswith("EX"):
+            return _as("EX")
+        return rarity, rarity_code
+
+    if not tok or tok == code:
+        return rarity, rarity_code
+
+    # 2. Foto SPR / SPR_S marcada con otra rareza (p. ej. UC/SR)
+    if tok in {"SPR", "SPR_S"} and code not in {"SPR", "SPR_S"}:
+        return _as(tok)
+
+    # 3. Otra mitad del intercambio de Bandai: foto UC o SR marcada como SPR
+    if tok in {"UC", "SR"} and code == "SPR":
+        return _as(tok)
+
+    # 4. Líderes SLR marcados como UC/ST (nunca al revés: BT31 SLR reutiliza _UC_dummy.png)
+    if tok == "SLR" and code in {"UC", "ST", "C", "R"}:
+        return _as("SLR")
+
+    # 5. Intercambio SCR ↔ GDR (BT32 y custom _GDR.webp)
+    if tok == "GDR" and code == "SCR":
+        return _as("GDR")
+    if tok == "SCR" and code == "GDR":
+        return _as("SCR")
+
+    return rarity, rarity_code
+
+
 def parse_card(data: dict) -> dict[str, Any]:
     """Recibe el detalle de /api/user/card/{id} y devuelve los campos del modelo Card."""
     cfg = config_to_dict(data.get("card_config"))
     back_cfg = config_to_dict(data.get("backcard_card_config"))
-    rarity, rarity_code = parse_rarity(cfg.get("Rarity"))
     card_number = clean(data.get("card_number")) or ""
+    image_url = clean(data.get("image_url")) or ""
+    rarity, rarity_code = resolve_rarity(*parse_rarity(cfg.get("Rarity")), image_url, card_number)
 
     # Bandai a veces apunta 'backcard_*' a OTRA carta (BT4-107 -> Zamasu BT26-061).
     # Solo es cara trasera de verdad si comparte número de carta.
