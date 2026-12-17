@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -22,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 LEADER_CACHE_TTL = timedelta(hours=2)
 SEASON_CACHE_TTL = timedelta(hours=6)
-STALE_LEADER_CACHE_AGE = timedelta(hours=6)
+STALE_LEADER_CACHE_AGE = timedelta(hours=24)
+PRECACHE_TOP_LEADERS = 40
 TIER_ORDER = {"S": 0, "A": 1, "B": 2, "C": 3, "D": 4}
 
 
@@ -112,14 +114,56 @@ def compute_vs_field(
     return round(weighted_sum / weight_total, 4), round(min(weight_total, 1.0), 4)
 
 
+def _precache_top_leaders(ranked_payload: dict, now) -> int:
+    """Pre-warm LeaderDeckCache for the most played leaders so modal opens stay instant offline/blocked."""
+    raw_leaders = ranked_payload.get("leaders") or []
+    ordered = sorted(raw_leaders, key=lambda l: _safe_int(l.get("matches")), reverse=True)
+    targets = [_norm(l.get("leader")) for l in ordered[:PRECACHE_TOP_LEADERS] if _norm(l.get("leader"))]
+    if not targets:
+        return 0
+    fresh = set(
+        LeaderDeckCache.objects.filter(
+            leader_number__in=targets,
+            season="",
+            fetched_at__gte=now - LEADER_CACHE_TTL,
+        ).values_list("leader_number", flat=True)
+    )
+    pending = [num for num in targets if num not in fresh]
+    if not pending:
+        return 0
+
+    def _fetch_one(num: str) -> tuple[str, dict | None]:
+        try:
+            data = client.fetch_leader_detail(num, season="", timeout=client.INTERACTIVE_TIMEOUT)
+            cards = data.get("cards") if isinstance(data.get("cards"), dict) else None
+            return num, cards
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Pre-cache skipped for %s: %s", num, exc)
+            return num, None
+
+    cached = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for num, cards in pool.map(_fetch_one, pending):
+            if cards:
+                LeaderDeckCache.objects.update_or_create(
+                    leader_number=num,
+                    season="",
+                    defaults={"fetched_at": timezone.now(), "payload": cards},
+                )
+                cached += 1
+    return cached
+
+
 def sync_all() -> dict:
     """Fetch current Ranked Ladder & Tournament snapshots from Time Chamber and persist them."""
     run = InsightsSyncRun.objects.create(status=InsightsSyncRun.Status.RUNNING)
     errors: list[str] = []
     now = timezone.now()
+    ranked_payload = None
 
     try:
         ranked = client.fetch_ranked_insights()
+        ranked_payload = ranked
         InsightsSnapshot.objects.update_or_create(
             source=InsightsSnapshot.Source.RANKED,
             season="",
@@ -160,8 +204,10 @@ def sync_all() -> dict:
         logger.exception("Failed to sync Time Chamber event insights")
         errors.append(f"events: {exc}")
 
-    # Prune old on-demand leader deck caches so they refresh on next open.
-    LeaderDeckCache.objects.filter(fetched_at__lt=now - STALE_LEADER_CACHE_AGE).delete()
+    # Only pre-warm and prune leader caches when Time Chamber was actually reachable.
+    if ranked_payload is not None:
+        _precache_top_leaders(ranked_payload, now)
+        LeaderDeckCache.objects.filter(fetched_at__lt=now - STALE_LEADER_CACHE_AGE).delete()
 
     if not errors:
         run.status = InsightsSyncRun.Status.SUCCESS
@@ -194,9 +240,9 @@ def get_or_fetch_snapshot(source: str, season: str = "") -> InsightsSnapshot | N
     # Historical / specific season requested: fetch on demand and cache it.
     try:
         if source == InsightsSnapshot.Source.RANKED:
-            payload = client.fetch_ranked_insights(season=season)
+            payload = client.fetch_ranked_insights(season=season, timeout=client.INTERACTIVE_TIMEOUT)
         else:
-            payload = client.fetch_event_insights(season=season)
+            payload = client.fetch_event_insights(season=season, timeout=client.INTERACTIVE_TIMEOUT)
             try:
                 payload["eventSeasons"] = client.fetch_event_seasons()
             except Exception:  # noqa: BLE001
@@ -219,11 +265,17 @@ def get_or_fetch_leader_cards(leader_number: str, season: str = "") -> dict:
     """Return cached {main, z, sidedIn, sidedOut} for a leader, fetching from Time Chamber if missing/stale."""
     leader_u = _norm(leader_number)
     season = (season or "").strip()
+    # Normalize current season to "" so pre-cached rows match both default and explicit current-season queries.
+    if season:
+        latest = InsightsSnapshot.objects.filter(source=InsightsSnapshot.Source.RANKED, season="").first()
+        current = str(((latest.payload if latest else None) or {}).get("dataset", {}).get("season") or "").strip()
+        if season == current:
+            season = ""
     cached = LeaderDeckCache.objects.filter(leader_number=leader_u, season=season).first()
     if cached and timezone.now() - cached.fetched_at < LEADER_CACHE_TTL:
         return cached.payload or {}
     try:
-        data = client.fetch_leader_detail(leader_u, season=season)
+        data = client.fetch_leader_detail(leader_u, season=season, timeout=client.INTERACTIVE_TIMEOUT)
         cards = data.get("cards") if isinstance(data.get("cards"), dict) else {}
         LeaderDeckCache.objects.update_or_create(
             leader_number=leader_u,

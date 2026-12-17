@@ -178,10 +178,11 @@ class InsightsTests(TestCase):
         self.assertAlmostEqual(vs, 0.70, places=3)
         self.assertAlmostEqual(cov, 0.08, places=3)
 
+    @patch("insights.services.client.fetch_leader_detail", return_value=SAMPLE_LEADER_DETAIL)
     @patch("insights.services.client.fetch_event_seasons", return_value=[{"slug": "s1", "name": "Season 1"}])
     @patch("insights.services.client.fetch_event_insights", return_value=SAMPLE_EVENTS)
     @patch("insights.services.client.fetch_ranked_insights", return_value=SAMPLE_RANKED)
-    def test_sync_all_and_overview_endpoints(self, _m_ranked, _m_events, _m_seasons):
+    def test_sync_all_and_overview_endpoints(self, _m_ranked, _m_events, _m_seasons, _m_leader):
         result = sync_all()
         self.assertEqual(result["status"], InsightsSyncRun.Status.SUCCESS)
         self.assertEqual(result["ranked_leaders"], 2)
@@ -254,7 +255,18 @@ class InsightsTests(TestCase):
 
         m_ranked.side_effect = TimeChamberError("Network is unreachable")
         _m_events.side_effect = TimeChamberError("Network is unreachable")
+        # Existing leader cache must survive when Time Chamber is unreachable.
+        from datetime import timedelta
+        from django.utils import timezone
+
+        LeaderDeckCache.objects.create(
+            leader_number="BT30-108",
+            season="",
+            fetched_at=timezone.now() - timedelta(days=2),
+            payload=SAMPLE_LEADER_DETAIL["cards"],
+        )
         with self.assertLogs("insights.services", level="WARNING") as cm:
             res = sync_all()
         self.assertEqual(res["status"], InsightsSyncRun.Status.FAILED)
         self.assertTrue(all(r.levelname == "WARNING" for r in cm.records))
+        self.assertTrue(LeaderDeckCache.objects.filter(leader_number="BT30-108").exists())
