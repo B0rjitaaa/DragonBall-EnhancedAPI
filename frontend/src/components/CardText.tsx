@@ -5,15 +5,18 @@ import type { SkillIndex } from '../lib/skills'
 // [Habilidades] y los trozos cambiados por una errata (⟦+nuevo⟧ / ⟦-antes⟧, ver errataText).
 const TOKEN = /(\[[^\]]+\]|⟦[+-][^⟧]*⟧)/g
 
-// Costes dentro del texto. Bandai los escribe de muchas formas: «(Green)», «((Green))», «(G)», «(緑)» o «(黒)»
-// para uno de color, y «①», «(1)», «(１)» o «(X)» para uno de cualquier color.
+// Costes dentro del texto. Bandai los escribe de muchas formas: «(Green)», «((Green))», «(G)», «(緑)», «(黒)»,
+// kanji suelto («白» en P-776 o BT32-093), combinados («(RedRedRed2)»), y «①», «(1)», «(１)» o «(X)» para genérico.
 const COLOR_WORDS = 'Red|Blue|Green|Yellow|Black|White'
 const COLOR_CODE: Record<string, string> = {
   G: 'green', Y: 'yellow', R: 'red', 赤: 'red', 青: 'blue', 緑: 'green', 黄: 'yellow', 黒: 'black', 白: 'white',
 }
-const COLOR_COST = `\\(\\((?:${COLOR_WORDS})\\)\\)|\\((?:${COLOR_WORDS}|[GYR赤青緑黄黒白])\\)`
+const COMBINED_COST = `\\((?:${COLOR_WORDS}){2,}(?:[0-9０-９]{1,2}|X)?\\)`
+const COLOR_COST = `\\(\\((?:${COLOR_WORDS})\\)\\)|\\((?:${COLOR_WORDS}|[GYR赤青緑黄黒白])\\)|[赤青緑黄黒白]`
 const ANY_COST = '[①-⑳]|\\((?:[0-9０-９]{1,2}|X)\\)'
-const COST = new RegExp(`(${COLOR_COST}|${ANY_COST})`, 'g')
+const COST = new RegExp(`(${COMBINED_COST}|${COLOR_COST}|${ANY_COST})`, 'g')
+const IS_COMBINED_COST = new RegExp(`^${COMBINED_COST}$`)
+const COMBINED_PART = new RegExp(`(${COLOR_WORDS}|[0-9０-９]{1,2}|X)`, 'g')
 const IS_COLOR_COST = new RegExp(`^(?:${COLOR_COST})$`)
 
 function colorOf(token: string): string {
@@ -25,7 +28,7 @@ function colorOf(token: string): string {
 function amountOf(token: string): string {
   const c = token.codePointAt(0) ?? 0
   if (c >= 0x2460 && c <= 0x2473) return String(c - 0x2460 + 1)
-  return token.slice(1, -1).replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
+  return token.replace(/[()]/g, '').replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
 }
 
 interface Props {
@@ -45,19 +48,34 @@ function kwClass(raw: string): string {
   return 'skill'
 }
 
-/** Un símbolo de coste: los de color, una bolita de su color; los de cualquier color, un aro con su número. */
-function costIcon(token: string, key: string): ReactNode {
+/** Uno o varios símbolos de coste: los de color, una bolita; los genéricos, un aro con su número. */
+function costIcons(token: string, key: string): ReactNode[] {
+  if (IS_COMBINED_COST.test(token)) {
+    const parts = token.slice(1, -1).match(COMBINED_PART) ?? []
+    return parts.map((p, idx) => {
+      if (/^(?:Red|Blue|Green|Yellow|Black|White)$/.test(p)) {
+        const color = p.toLowerCase()
+        return <i key={`${key}-${idx}`} className={`cost-dot c-${color}`} title={`${p} energy`} aria-label={`${p} energy`} />
+      }
+      const n = amountOf(p)
+      return (
+        <i key={`${key}-${idx}`} className="cost-any" title={`${n} energy of any color`} aria-label={`${n} energy of any color`}>
+          {n}
+        </i>
+      )
+    })
+  }
   if (IS_COLOR_COST.test(token)) {
     const color = colorOf(token)
     const name = `${color[0].toUpperCase()}${color.slice(1)}`
-    return <i key={key} className={`cost-dot c-${color}`} title={`${name} energy`} aria-label={`${name} energy`} />
+    return [<i key={key} className={`cost-dot c-${color}`} title={`${name} energy`} aria-label={`${name} energy`} />]
   }
   const n = amountOf(token)
-  return (
+  return [
     <i key={key} className="cost-any" title={`${n} energy of any color`} aria-label={`${n} energy of any color`}>
       {n}
-    </i>
-  )
+    </i>,
+  ]
 }
 
 /** Los costes dentro del texto, como en la carta. Los que van seguidos («(White)(1)») forman un solo grupo,
@@ -71,7 +89,7 @@ function withCostDots(part: string, key: string): ReactNode {
     group = []
   }
   pieces.forEach((p, i) => {
-    if (i % 2 === 1) group.push(costIcon(p, `${key}-${i}`))
+    if (i % 2 === 1) group.push(...costIcons(p, `${key}-${i}`))
     else if (p === '' || (group.length && /^\s+$/.test(p) && i + 1 < pieces.length)) return
     else {
       close(i)
